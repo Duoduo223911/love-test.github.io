@@ -439,6 +439,27 @@ img,svg{display:block}
 .poster-card img{width:100%;height:auto;border-radius:16px;display:block;background:#F8ECE6}
 .poster-hint{margin:11px 4px 12px;font-size:12.5px;line-height:1.65;color:var(--muted)}
 .poster-card .btn{margin:0 3px}
+
+/* ---------- 付费解锁 ---------- */
+.premium-gate{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px dashed rgba(196,112,127,.5);background:linear-gradient(120deg,#FFF9F4,#FBEEEA);border-radius:22px;padding:20px 22px;margin-top:26px}
+.premium-gate .gate-copy{flex:1 1 300px;min-width:0}
+.premium-gate .eyebrow{font-size:11.5px;letter-spacing:.12em;color:var(--rose-d)}
+.premium-gate h3{margin:6px 0 8px;font-size:19px;line-height:1.4}
+.premium-gate ul{margin:0;padding-left:18px;font-size:13px;line-height:1.9;color:var(--muted)}
+.premium-gate .btn{flex:0 0 auto}
+@media (max-width:640px){.premium-gate .btn{flex:1 1 100%;width:100%}}
+.premium .prem-note{font-size:12px;color:var(--muted);margin:0 0 16px}
+.premium .prem-title{font-size:15px;font-weight:700;margin:18px 0 6px;color:var(--plum)}
+.premium .prem-title:first-child{margin-top:0}
+.premium .prem-script{display:flex;flex-direction:column;gap:10px;margin:0}
+.premium .prem-script li{list-style:none;background:#FFF8F3;border-left:3px solid var(--rose);border-radius:0 12px 12px 0;padding:12px 14px;font-size:13.5px;line-height:1.85}
+.pay-card{max-width:min(420px,94vw)}
+.pay-price{margin:2px 0 14px;font-size:15px;color:var(--muted)}
+.pay-price b{color:var(--rose-d);font-size:22px}
+.pay-qr{width:min(240px,60vw);border-radius:14px;display:block;margin:0 auto 10px}
+.pay-code-row{display:flex;gap:8px;margin:12px 0 10px}
+.pay-code-row input{flex:1;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:14px;letter-spacing:.02em}
+.pay-code-row input:focus{outline:2px solid rgba(196,112,127,.35);outline-offset:1px}
 </style>
 </head>
 <body>
@@ -595,6 +616,26 @@ img,svg{display:block}
   </div>
 </div>
 
+<div id="payModal" class="poster-modal" role="dialog" aria-modal="true" aria-label="解锁完整版">
+  <div class="poster-card pay-card">
+    <h3 style="margin:0 0 4px;font-size:20px">解锁完整版报告</h3>
+    <p class="pay-price">¥<b>9.9</b> · 一次解锁，长期有效</p>
+    <div id="payQrBox" hidden>
+      <img class="pay-qr" id="payQr" alt="收款码">
+      <p class="poster-hint">扫码付款后，把付款截图发给站主，换取解锁码。</p>
+    </div>
+    <a class="btn btn-primary" id="payLinkBtn" hidden target="_blank" rel="noopener">去付款页</a>
+    <p class="poster-hint" id="payWechat" hidden></p>
+    <p class="poster-hint" id="payFallback">付款入口：私信站主一句“解锁”，会发你收款方式和解锁码。</p>
+    <div class="pay-code-row">
+      <input id="payCodeInput" type="text" inputmode="latin" placeholder="CAT-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="btn btn-primary" id="payUnlockBtn" type="button">解锁</button>
+    </div>
+    <p class="poster-hint" style="margin:6px 0 10px">输入站主给你的解锁码，本机记住，下次打开仍然有效。</p>
+    <button class="btn btn-quiet" id="payClose" type="button">关闭</button>
+  </div>
+</div>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -641,6 +682,45 @@ function track(name, props){
     else if (window._hmt) window._hmt.push(["_trackEvent", "love-test", name, (props && props.label) || ""]);
   } catch (e) {}
 }
+
+/* =========================================================
+   付费解锁配置
+   ---------------------------------------------------------
+   开卖前只需要改三处：
+   1) payQrUrl：把你的收款码图片传到任意图床，把 https 链接填进来（或直接填 data:image/...）
+   2) payLink：如果你用知识星球 / 小报童 / 微店，把付款页链接填进来（填了就优先显示按钮）
+   3) wechat：付款后加你领码的微信号
+   解锁码是“君子锁”：哈希存在页面里，能挡住随手一点的人，挡不住懂技术的人；
+   真要做硬付费墙，得接后端校验（那是另一套方案）。
+   ========================================================= */
+const MONETIZE = {
+  price: "9.9",
+  payQrUrl: "",
+  payLink: "",
+  wechat: "",
+  codeHashes: [
+    "063c7cab","11e1159f","061fe4b3","fab3bd91","3d65b8d0","810db245","bfd8576f","83761b7b",
+    "6dd25943","ed945c53","765980dc","865061fc","661294b5","711f6cb4","ea10b548","faf8890e",
+    "2d6e87c0","b12df78f","a3adb235","670e50fd","95c08c5d","0318826c","7b59a19f","8fdb511e",
+    "38281ebf","5035a199","848df5b3","05ff711e","72497fb0","1e4dbdb7"
+  ]
+};
+
+const UNLOCK_KEY = "catlove_unlocked_v1";
+
+function unlockHash(raw){
+  const s = String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++){
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ("00000000" + (h >>> 0).toString(16)).slice(-8);
+}
+function isUnlocked(){
+  try { return localStorage.getItem(UNLOCK_KEY) === "1"; } catch (e) { return false; }
+}
+
 
 /* =========================================================
    数据层
@@ -1280,6 +1360,119 @@ function radarSVG(dimPct, accent){
 }
 
 /* =========================================================
+   完整版报告（付费解锁后显示）
+   ========================================================= */
+const PREMIUM = {
+  ragdoll: {
+    deep: "你的黏人不是索取，而是一种提前交付：先把整颗心递过去，换一个“不会突然消失”的确定感。所以对方回消息慢半拍，你先怀疑的不是他，而是自己是不是太满。你真正需要的不是 24 小时在线，而是可预期的回应——说好的周末、固定的晚安、一句明确的“我在”。",
+    script: [
+      "想靠近时：“这周有点想你，今晚能不能留半小时给我？不用做什么，靠着就行。”",
+      "想退一步时：“我今天电量见底了，不是对你冷淡，明早我再来找你。”",
+      "吵完架时：“刚才我话说重了，先抱一下，等我们都缓过来再聊，好吗？”"
+    ],
+    plan: [
+      "第 1 周：记下三次“我想要但没说出口”的时刻，只记录，不评判。",
+      "第 2–3 周：挑一次，把需要说成请求（“我需要……”＋“你方便吗”），而不是试探。",
+      "第 4 周：留一个不围着对方转的一小时，看看关系会不会真的塌。"
+    ]
+  },
+  siamese: {
+    deep: "你的热度是真的，来得快、给得足，也容易把对方的沉默直接读成拒绝。表达是你的安全感来源：说出口、被回应，你才确认这段关系还活着。风险在于，你把“我说了”当成“我们说好了”——对方可能只是需要一点消化时间。",
+    script: [
+      "想被回应时：“我讲这些不是要你立刻解决，你先告诉我你听到了。”",
+      "对方冷淡时：“我有点慌，能不能先给我一句‘我在’，剩下的晚点聊。”",
+      "自己过热时：“我今天情绪很满，先让我说完，别急着评价。”"
+    ],
+    plan: [
+      "第 1 周：每次想连发三条消息前，先停 30 秒，问自己“我是在表达还是在求证”。",
+      "第 2–3 周：练习一次只说感受、不带结论（“我有点失落”，而不是“你根本不在乎”）。",
+      "第 4 周：给对方一次不被打断的十分钟，只听，不补充。"
+    ]
+  },
+  british: {
+    deep: "你用“一直在”表达爱：记住对方的习惯、把日子安排稳、不说漂亮话但事事到位。问题是，稳定如果没有被翻译成语言，很容易被当成不在意——对方等不到那句明说，就会开始自己找答案。",
+    script: [
+      "想确认关系时：“我不太会说这些，但我想让你知道，我是认真在过日子的。”",
+      "需要空间时：“我不是要躲你，我只是需要一小时安静，之后我还在。”",
+      "对方要情绪回应时：“我先听着，可能给不出漂亮的话，但我不会走。”"
+    ],
+    plan: [
+      "第 1 周：每天说一句具体的小肯定，不夸人，夸事（“今天你记得我不吃香菜，我挺高兴”）。",
+      "第 2–3 周：把一次“我以为你知道”的默契，改成明说。",
+      "第 4 周：主动安排一次不需要理由的约会，只为了开心。"
+    ]
+  },
+  tabby: {
+    deep: "你需要领地：能靠近，也能翻窗出去。退一步不是不爱，是怕被整只吞掉。你的坦率很容易被误读成冷淡，其实你只是把“我需要空间”当成了不言自明的事——而对方往往只看到你转身的那一下。",
+    script: [
+      "想独处时：“我今晚想自己待着，不是对你有意见，明天我状态会更好。”",
+      "被追问时：“我没有瞒你，只是还没想清楚，等我想明白第一时间告诉你。”",
+      "想靠近时：“今天突然很想你，别问为什么，过来一下。”"
+    ],
+    plan: [
+      "第 1 周：把“我需要空间”说出口一次，并且附上回来的时间。",
+      "第 2–3 周：试着在独立时间里主动发一条“我在干嘛”，让对方不必猜。",
+      "第 4 周：安排一次由对方主导的约会，你只负责到场。"
+    ]
+  },
+  orange: {
+    deep: "你用轻松化解紧张：玩笑、转移、“没事啦”，都是你的缓冲垫。别人看到的是好相处，没看到的是你把认真的话题笑着咽了回去。久而久之，对方不知道你到底在意什么，也就没法真的靠近。",
+    script: [
+      "想认真谈时：“我先说好，这次不搞笑，我是认真的。”",
+      "被戳到时：“我笑是因为不知道怎么接，其实那句话我记住了。”",
+      "想缓和时：“我们先各退一步，等会儿再聊，我不想用玩笑糊过去。”"
+    ],
+    plan: [
+      "第 1 周：找出一次你用玩笑带过的不舒服，写下它真正的意思。",
+      "第 2–3 周：挑一件小事，用一句直白的话说完，不补玩笑。",
+      "第 4 周：和对方约定一个“认真时间”，每周 20 分钟，只能讲真话。"
+    ]
+  },
+  black: {
+    deep: "你观察得太多、说得太少：一个语气、一次已读不回，你已经在心里演完了一整季。你的敏感是天赋，但把猜测当事实，会让你在对方还没开口前就先把门关上——然后你又为那扇门难过。",
+    script: [
+      "不安时：“我脑子里有些猜测，先跟你说出来，你别急着否认。”",
+      "需要确认时：“我不是查岗，我只是需要一句明确的‘我在’。”",
+      "想消失一下时：“我要缓一缓，不是要断，给我半天，我会回来。”"
+    ],
+    plan: [
+      "第 1 周：每次开始揣测，先写一句“事实是什么”，再写“我猜的是什么”。",
+      "第 2–3 周：把一次猜测改成提问，直接问，不试探。",
+      "第 4 周：练习在情绪最满的时候，先睡一觉再决定要不要说。"
+    ]
+  }
+};
+
+function gateHTML(t){
+  return '<section class="premium-gate">' +
+    '<div class="gate-copy">' +
+      '<span class="eyebrow">完整版 · ¥' + MONETIZE.price + '</span>' +
+      '<h3>解锁你的完整版关系报告</h3>' +
+      '<ul>' +
+        '<li>更深一层：这只猫在关系里的底层逻辑</li>' +
+        '<li>三个难场景，照着就能说出口的话术</li>' +
+        '<li>30 天关系练习：每周只做一件事</li>' +
+      '</ul>' +
+    '</div>' +
+    '<button class="btn btn-primary" id="unlockBtn" type="button">解锁完整版</button>' +
+  '</section>';
+}
+
+function premiumHTML(t, key){
+  const p = PREMIUM[key];
+  return '<section class="res-panel premium">' +
+    '<h3>完整版报告 <i>Premium</i></h3>' +
+    '<p class="prem-note">已解锁 · 解锁状态只记在这台设备的浏览器里，换设备需要重新输码。</p>' +
+    '<p class="prem-title">更深一层：' + t.name + '的底层逻辑</p>' +
+    '<p style="margin:0;font-size:14px;line-height:1.95">' + p.deep + '</p>' +
+    '<p class="prem-title">三个难场景，这样说</p>' +
+    '<ul class="prem-script">' + p.script.map(function(x){ return "<li>" + x + "</li>"; }).join("") + '</ul>' +
+    '<p class="prem-title">30 天关系练习</p>' +
+    '<ol class="steps">' + p.plan.map(function(x){ return "<li>" + x + "</li>"; }).join("") + '</ol>' +
+  '</section>';
+}
+
+/* =========================================================
    结果页
    ========================================================= */
 function renderResult(){
@@ -1392,6 +1585,8 @@ function renderResult(){
       '<span>For you · ' + t.en + '</span>' +
     '</section>' +
 
+    (isUnlocked() ? premiumHTML(t, r.primary) : gateHTML(t)) +
+
     '<div class="result-actions">' +
       '<button class="btn btn-primary" id="posterBtn">保存结果海报</button>' +
       '<button class="btn btn-ghost" id="shareBtn">分享给朋友</button>' +
@@ -1472,6 +1667,12 @@ function renderResult(){
   });
   $("#posterModal").addEventListener("click", function(e){
     if (e.target === this) this.classList.remove("open");
+  });
+
+  /* ---------- 解锁完整版 ---------- */
+  const unlockBtn = $("#unlockBtn");
+  if (unlockBtn) unlockBtn.addEventListener("click", function(){
+    openPayModal();
   });
 
   /* ---------- 分享 ---------- */
@@ -1716,6 +1917,41 @@ $("#brandHome").addEventListener("click", function(e){
 $("#quitBtn").addEventListener("click", function(){ refreshHome(); showView("home"); });
 $("#prevBtn").addEventListener("click", prev);
 $("#nextBtn").addEventListener("click", next);
+
+/* ---------- 付费解锁 ---------- */
+function openPayModal(){
+  const qrBox = $("#payQrBox"), qrImg = $("#payQr"), link = $("#payLinkBtn"),
+        wx = $("#payWechat"), fb = $("#payFallback");
+  if (MONETIZE.payQrUrl){ qrImg.src = MONETIZE.payQrUrl; qrBox.hidden = false; } else { qrBox.hidden = true; }
+  if (MONETIZE.payLink){ link.href = MONETIZE.payLink; link.hidden = false; } else { link.hidden = true; }
+  if (MONETIZE.wechat){ wx.textContent = "付款后加微信 " + MONETIZE.wechat + "，把截图发过去换解锁码"; wx.hidden = false; } else { wx.hidden = true; }
+  fb.hidden = !!(MONETIZE.payQrUrl || MONETIZE.payLink || MONETIZE.wechat);
+  $("#payModal").classList.add("open");
+  setTimeout(function(){ $("#payCodeInput").focus(); }, 60);
+  track("pay_open", { label: MONETIZE.price });
+}
+
+$("#payClose").addEventListener("click", function(){ $("#payModal").classList.remove("open"); });
+$("#payModal").addEventListener("click", function(e){ if (e.target === this) this.classList.remove("open"); });
+
+function tryUnlock(){
+  const raw = $("#payCodeInput").value;
+  if (!raw.trim()){ toast("先输入解锁码"); return; }
+  if (MONETIZE.codeHashes.indexOf(unlockHash(raw)) > -1){
+    try { localStorage.setItem(UNLOCK_KEY, "1"); } catch (e) {}
+    $("#payModal").classList.remove("open");
+    $("#payCodeInput").value = "";
+    renderResult();
+    toast("已解锁，往下滑看完整版");
+    track("pay_unlock");
+  } else {
+    toast("解锁码不对，核对一下或联系站主");
+  }
+}
+$("#payUnlockBtn").addEventListener("click", tryUnlock);
+$("#payCodeInput").addEventListener("keydown", function(e){
+  if (e.key === "Enter"){ e.preventDefault(); tryUnlock(); }
+});
 
 document.addEventListener("keydown", function(e){
   if (view !== "quiz") return;
