@@ -460,6 +460,8 @@ img,svg{display:block}
 .pay-code-row{display:flex;gap:8px;margin:12px 0 10px}
 .pay-code-row input{flex:1;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:14px;letter-spacing:.02em}
 .pay-code-row input:focus{outline:2px solid rgba(196,112,127,.35);outline-offset:1px}
+[hidden]{display:none!important}
+#payLinkBtn{text-decoration:none;width:100%;justify-content:center}
 </style>
 </head>
 <body>
@@ -627,11 +629,11 @@ img,svg{display:block}
     <a class="btn btn-primary" id="payLinkBtn" hidden target="_blank" rel="noopener">去付款页</a>
     <p class="poster-hint" id="payWechat" hidden></p>
     <p class="poster-hint" id="payFallback">付款入口：私信站主一句“解锁”，会发你收款方式和解锁码。</p>
-    <div class="pay-code-row">
+    <div class="pay-code-row" id="payCodeRow">
       <input id="payCodeInput" type="text" inputmode="latin" placeholder="CAT-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">
       <button class="btn btn-primary" id="payUnlockBtn" type="button">解锁</button>
     </div>
-    <p class="poster-hint" style="margin:6px 0 10px">输入站主给你的解锁码，本机记住，下次打开仍然有效。</p>
+    <p class="poster-hint" id="payCodeHint" style="margin:6px 0 10px">输入站主给你的解锁码，本机记住，下次打开仍然有效。</p>
     <button class="btn btn-quiet" id="payClose" type="button">关闭</button>
   </div>
 </div>
@@ -1931,15 +1933,31 @@ $("#nextBtn").addEventListener("click", next);
 function openPayModal(){
   const qrBox = $("#payQrBox"), qrImg = $("#payQr"), link = $("#payLinkBtn"),
         wx = $("#payWechat"), fb = $("#payFallback");
-  const pn = $("#payPriceNum"), amt = $("#payAmt");
+  const pn = $("#payPriceNum"), amt = $("#payAmt"), row = $("#payCodeRow"), codeHint = $("#payCodeHint");
   if (pn) pn.textContent = MONETIZE.price;
   if (amt) amt.textContent = "¥" + MONETIZE.price;
-  if (MONETIZE.payQrUrl){ qrImg.src = MONETIZE.payQrUrl; qrBox.hidden = false; } else { qrBox.hidden = true; }
-  if (MONETIZE.payLink){ link.href = MONETIZE.payLink; link.hidden = false; } else { link.hidden = true; }
-  if (MONETIZE.wechat){ wx.textContent = "付款后加微信 " + MONETIZE.wechat; wx.hidden = false; } else { wx.hidden = true; }
-  fb.hidden = !!(MONETIZE.payQrUrl || MONETIZE.payLink || MONETIZE.wechat);
+
+  const linkMode = !!MONETIZE.payLink;
+  if (linkMode){
+    // 平台托管模式：不在站内收钱，跳付款页，买家全程看不到站主微信
+    qrBox.hidden = true;
+    wx.hidden = true;
+    fb.hidden = true;
+    row.hidden = true;
+    codeHint.hidden = true;
+    link.hidden = false;
+    link.href = MONETIZE.payLink;
+    link.textContent = "去付款并自动解锁（¥" + MONETIZE.price + "）";
+  } else {
+    if (MONETIZE.payQrUrl){ qrImg.src = MONETIZE.payQrUrl; qrBox.hidden = false; } else { qrBox.hidden = true; }
+    link.hidden = true;
+    row.hidden = false;
+    codeHint.hidden = false;
+    if (MONETIZE.wechat){ wx.textContent = "付款后加微信 " + MONETIZE.wechat; wx.hidden = false; } else { wx.hidden = true; }
+    fb.hidden = !!(MONETIZE.payQrUrl || MONETIZE.wechat);
+  }
   $("#payModal").classList.add("open");
-  setTimeout(function(){ $("#payCodeInput").focus(); }, 60);
+  if (!MONETIZE.payLink) setTimeout(function(){ $("#payCodeInput").focus(); }, 60);
   track("pay_open", { label: MONETIZE.price });
 }
 
