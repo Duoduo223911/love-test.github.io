@@ -651,7 +651,7 @@ img,svg{display:block}
      百度统计：provider:"baidu"，id:hm.js 后面那串 token
    埋点事件名：quiz_start / quiz_complete / share_copy / poster_save / share_native / retest
    ========================================================= */
-const ANALYTICS = { provider: "none", id: "" };
+const ANALYTICS = { provider: "umami", id: "67466d78-7343-4b98-ba8d-804f800937e2" };
 
 (function initAnalytics(){
   if (!ANALYTICS.id) return;
@@ -677,9 +677,18 @@ const ANALYTICS = { provider: "none", id: "" };
 
 function track(name, props){
   try {
-    if (window.umami && window.umami.track) window.umami.track(name, props);
-    else if (window.gtag) window.gtag("event", name, props || {});
-    else if (window._hmt) window._hmt.push(["_trackEvent", "love-test", name, (props && props.label) || ""]);
+    if (window.umami && window.umami.track) { window.umami.track(name, props || {}); return; }
+    if (window.gtag) { window.gtag("event", name, props || {}); return; }
+    if (window._hmt) { window._hmt.push(["_trackEvent", "love-test", name, (props && props.label) || ""]); return; }
+    if (ANALYTICS.provider === "umami") {
+      (window.__trackq = window.__trackq || []).push([name, props || {}]);
+      if (!window.__trackTimer) window.__trackTimer = setInterval(function(){
+        if (window.umami && window.umami.track){
+          (window.__trackq || []).forEach(function(x){ try { window.umami.track(x[0], x[1]); } catch (e) {} });
+          window.__trackq = []; clearInterval(window.__trackTimer); window.__trackTimer = null;
+        }
+      }, 500);
+    }
   } catch (e) {}
 }
 
