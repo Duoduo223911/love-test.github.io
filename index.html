@@ -6,6 +6,12 @@
 <title>猫系恋人图鉴 · 你是哪一只猫系恋人？</title>
 <meta name="description" content="16 道题，测出你在亲密关系里的猫系人格：黏人、热烈、稳定、独立、随性还是敏感。原创自评，结果即时生成，答案只保存在本机。">
 <meta name="theme-color" content="#FBF5EF">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="猫系恋人图鉴">
+<meta property="og:title" content="猫系恋人图鉴 · 你是哪一只猫系恋人？">
+<meta property="og:description" content="16 道题，测出你在亲密关系里的猫系人格：黏人、热烈、稳定、独立、随性还是敏感。3 分钟出结果，还能存一张猫卡。">
+<meta property="og:url" content="https://duoduo223911.github.io/">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23C4707F'/%3E%3Ccircle cx='32' cy='32' r='30' fill='none' stroke='%23FFF6F0' stroke-width='3'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -425,6 +431,14 @@ img,svg{display:block}
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
   html{scroll-behavior:auto}
 }
+
+/* ---------- 结果海报弹层 ---------- */
+.poster-modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(43,36,42,.52);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.poster-modal.open{display:flex}
+.poster-card{max-width:min(440px,94vw);max-height:94vh;overflow:auto;background:var(--paper);border-radius:24px;padding:14px 14px 16px;box-shadow:0 30px 80px rgba(43,36,42,.30);text-align:center}
+.poster-card img{width:100%;height:auto;border-radius:16px;display:block;background:#F8ECE6}
+.poster-hint{margin:11px 4px 12px;font-size:12.5px;line-height:1.65;color:var(--muted)}
+.poster-card .btn{margin:0 3px}
 </style>
 </head>
 <body>
@@ -470,6 +484,7 @@ img,svg{display:block}
             <li><b>0</b>收集个人信息</li>
           </ul>
           <p class="hero-note">答案只保存在你自己的浏览器里，不上传、不留痕，刷新也不会丢。</p>
+          <p class="hero-note" style="margin-top:8px">测完能存一张结果猫卡，发小红书、朋友圈都合适。</p>
         </div>
 
         <div class="hero-art" aria-hidden="true">
@@ -571,10 +586,61 @@ img,svg{display:block}
   所有答案只停留在你的浏览器本地，没有账号、没有支付、不收集个人信息。
 </footer>
 
+<div id="posterModal" class="poster-modal" role="dialog" aria-modal="true" aria-label="结果海报">
+  <div class="poster-card">
+    <img id="posterImg" alt="猫系恋人结果海报" width="1080" height="1440">
+    <p class="poster-hint">手机上长按图片即可存到相册；电脑上点“下载海报”。发小红书、朋友圈都合适。</p>
+    <a class="btn btn-primary" id="posterDl" download="猫系恋人结果.png">下载海报</a>
+    <button class="btn btn-ghost" id="posterClose" type="button">关闭</button>
+  </div>
+</div>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
 "use strict";
+
+/* =========================================================
+   统计（可选）
+   ---------------------------------------------------------
+   默认 provider="none"，不加载任何外部脚本，页面完全离线可用。
+   想接统计时，把三行填好再部署即可，代码已经写好上报事件：
+     umami：provider:"umami"，id:网站 ID（Umami 后台的 Website ID）
+     GA4  ：provider:"ga"，   id:"G-XXXXXXXXXX"
+     百度统计：provider:"baidu"，id:hm.js 后面那串 token
+   埋点事件名：quiz_start / quiz_complete / share_copy / poster_save / share_native / retest
+   ========================================================= */
+const ANALYTICS = { provider: "none", id: "" };
+
+(function initAnalytics(){
+  if (!ANALYTICS.id) return;
+  var s = document.createElement("script");
+  if (ANALYTICS.provider === "baidu") {
+    s.src = "https://hm.baidu.com/hm.js?" + ANALYTICS.id;
+  } else if (ANALYTICS.provider === "ga") {
+    s.src = "https://www.googletagmanager.com/gtag/js?id=" + ANALYTICS.id;
+    s.async = true;
+    document.head.appendChild(s);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){ window.dataLayer.push(arguments); };
+    window.gtag("js", new Date());
+    window.gtag("config", ANALYTICS.id);
+    return;
+  } else {
+    s.src = "https://cloud.umami.is/script.js";
+    s.setAttribute("data-website-id", ANALYTICS.id);
+  }
+  s.defer = true;
+  document.head.appendChild(s);
+})();
+
+function track(name, props){
+  try {
+    if (window.umami && window.umami.track) window.umami.track(name, props);
+    else if (window.gtag) window.gtag("event", name, props || {});
+    else if (window._hmt) window._hmt.push(["_trackEvent", "love-test", name, (props && props.label) || ""]);
+  } catch (e) {}
+}
 
 /* =========================================================
    数据层
@@ -1327,14 +1393,17 @@ function renderResult(){
     '</section>' +
 
     '<div class="result-actions">' +
-      '<button class="btn btn-primary" id="editBtn">返回修改答案</button>' +
-      '<button class="btn btn-ghost" id="retestBtn">重新测试</button>' +
+      '<button class="btn btn-primary" id="posterBtn">保存结果海报</button>' +
+      '<button class="btn btn-ghost" id="shareBtn">分享给朋友</button>' +
       '<button class="btn btn-ghost" id="copyBtn">复制结果文案</button>' +
+      '<button class="btn btn-ghost" id="editBtn">返回修改答案</button>' +
+      '<button class="btn btn-ghost" id="retestBtn">重新测试</button>' +
       '<button class="btn btn-quiet" id="homeBtn">回到首页</button>' +
     '</div>' +
     '<p class="disclaimer"><b>说明：</b>这是一份原创的自我觉察小测，用猫咪作比喻，不是心理学量表，也不构成诊断、治疗或专业建议。结果只根据你刚才的选择计算，没有随机成分。若你正被情绪或关系困扰，寻求专业心理咨询会更稳妥。</p>';
 
   showView("result");
+  track("quiz_complete", { label: t.en });
 
   // 进度条动画
   requestAnimationFrame(function(){
@@ -1357,6 +1426,7 @@ function renderResult(){
     showView("quiz");
     renderQuiz();
     toast("已清空答案，重新开始");
+    track("retest");
   });
   $("#homeBtn").addEventListener("click", function(){ refreshHome(); showView("home"); });
   $("#copyBtn").addEventListener("click", function(){
@@ -1365,12 +1435,58 @@ function renderResult(){
       "主猫型：" + t.name + "（" + t.tag + "）\n" +
       "副猫型：" + s.name + "\n" +
       "黏人度 " + r.dimPct.close + " · 表达度 " + r.dimPct.express + " · 安全感 " + r.dimPct.secure + " · 领地感 " + r.dimPct.space + "\n" +
-      "——“" + t.tagline + "”";
-    const done = function(){ toast("结果文案已复制"); };
+      "——“" + t.tagline + "”\n" +
+      "测一测：https://duoduo223911.github.io/";
+    const done = function(){ toast("结果文案已复制"); track("share_copy", {label: t.en}); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text, done); });
     } else {
       fallbackCopy(text, done);
+    }
+  });
+
+  /* ---------- 结果海报 ---------- */
+  $("#posterBtn").addEventListener("click", function(){
+    const btn = this;
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = "正在生成…";
+    buildPoster(t, r, s).then(function(canvas){
+      const url = canvas.toDataURL("image/png");
+      $("#posterImg").src = url;
+      $("#posterDl").href = url;
+      $("#posterDl").setAttribute("download", "猫系恋人-" + t.name + ".png");
+      $("#posterModal").classList.add("open");
+      track("poster_save", {label: t.en});
+      btn.disabled = false;
+      btn.textContent = old;
+    }).catch(function(){
+      btn.disabled = false;
+      btn.textContent = old;
+      toast("海报生成失败，用“复制结果文案”也一样");
+    });
+  });
+
+  $("#posterClose").addEventListener("click", function(){
+    $("#posterModal").classList.remove("open");
+  });
+  $("#posterModal").addEventListener("click", function(e){
+    if (e.target === this) this.classList.remove("open");
+  });
+
+  /* ---------- 分享 ---------- */
+  $("#shareBtn").addEventListener("click", function(){
+    const shareText = "我是" + t.name + "（" + t.tag + "）——“" + t.tagline + "” 你是哪一只猫系恋人？";
+    const shareUrl = "https://duoduo223911.github.io/";
+    if (navigator.share) {
+      navigator.share({ title: "猫系恋人图鉴", text: shareText, url: shareUrl })
+        .then(function(){ track("share_native", {label: t.en}); })
+        .catch(function(){});
+    } else {
+      fallbackCopy(shareText + "\n" + shareUrl, function(){
+        toast("分享文案已复制，去粘贴给朋友吧");
+        track("share_native", {label: t.en});
+      });
     }
   });
 }
@@ -1391,6 +1507,182 @@ function fallbackCopy(text, done){
 }
 
 /* =========================================================
+   结果海报（Canvas 生成，纯本地，不调外部接口）
+   ========================================================= */
+const POSTER_FONT = "'PingFang SC','Hiragino Sans GB','Microsoft YaHei',system-ui,sans-serif";
+const POSTER_SERIF = "'Songti SC','Noto Serif SC','Source Han Serif SC','STSong',serif";
+
+function roundRect(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function wrapCentered(ctx, text, cx, y, maxW, lineH, font, color, maxLines){
+  ctx.font = font;
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  let line = "";
+  const lines = [];
+  for (let i = 0; i < text.length; i++){
+    const test = line + text[i];
+    if (ctx.measureText(test).width > maxW && line){
+      if (lines.length === maxLines - 1){ line = test; break; }
+      lines.push(line);
+      line = text[i];
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  let out = "";
+  lines.forEach(function(l, i){
+    out += (i === lines.length - 1 && l.length > 0 ? l : l);
+    ctx.fillText(l, cx, y + i * lineH);
+  });
+  return y + (lines.length - 1) * lineH;
+}
+
+function svgToImage(svgText){
+  return new Promise(function(resolve, reject){
+    const blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = function(){ URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("svg failed")); };
+    img.src = url;
+  });
+}
+
+function buildPoster(t, r, s){
+  const W = 1080, H = 1440;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d");
+
+  // 背景
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#FFF9F4");
+  bg.addColorStop(0.52, "#F8ECE6");
+  bg.addColorStop(1, "#EFDBD7");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 角落光晕
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = t.soft;
+  ctx.beginPath(); ctx.arc(985, 130, 240, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath(); ctx.arc(80, 1330, 200, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // 顶部品牌
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#4A2C40";
+  ctx.font = "600 36px " + POSTER_FONT;
+  ctx.fillText("猫系恋人图鉴", 72, 110);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(124,107,116,.75)";
+  ctx.font = "600 24px " + POSTER_FONT;
+  ctx.fillText("LOVE TEST · 16Q", W - 72, 106);
+
+  // 白卡
+  ctx.save();
+  ctx.shadowColor = "rgba(74,44,64,.16)";
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetY = 16;
+  ctx.fillStyle = "#FFFCF8";
+  roundRect(ctx, 64, 150, W - 128, 1170, 44);
+  ctx.fill();
+  ctx.restore();
+
+  // 猫的光圈
+  ctx.fillStyle = t.soft;
+  ctx.beginPath(); ctx.arc(540, 430, 178, 0, Math.PI * 2); ctx.fill();
+
+  // 猫插画（把内联 SVG 画到画布）
+  const svg = catSVG(r.primary).replace("<svg ", "<svg width='200' height='200' ");
+  return svgToImage(svg).then(function(img){
+    ctx.drawImage(img, 540 - 142, 430 - 142, 284, 284);
+
+    // 类型名
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#3A2634";
+    ctx.font = "700 96px " + POSTER_SERIF;
+    ctx.fillText(t.name, 540, 726);
+
+    ctx.fillStyle = t.accent;
+    ctx.font = "600 28px " + POSTER_FONT;
+    ctx.fillText(t.en + " · " + t.tag, 540, 772);
+
+    // 金句
+    const qy = wrapCentered(ctx, "“" + t.tagline + "”", 540, 838, 770, 46, "400 32px " + POSTER_FONT, "#7C6B74", 2);
+
+    // 分隔线
+    ctx.strokeStyle = "rgba(74,44,64,.12)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(150, qy + 44);
+    ctx.lineTo(930, qy + 44);
+    ctx.stroke();
+
+    // 四个维度
+    const dims = [
+      ["黏人度", r.dimPct.close],
+      ["表达度", r.dimPct.express],
+      ["安全感", r.dimPct.secure],
+      ["领地感", r.dimPct.space]
+    ];
+    const dy = qy + 92;
+    dims.forEach(function(d, i){
+      const y = dy + i * 72;
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#3A2634";
+      ctx.font = "500 27px " + POSTER_FONT;
+      ctx.fillText(d[0], 150, y);
+      ctx.textAlign = "right";
+      ctx.fillStyle = t.accent;
+      ctx.font = "600 27px " + POSTER_FONT;
+      ctx.fillText(d[1] + "%", 930, y);
+      ctx.fillStyle = "rgba(74,44,64,.10)";
+      roundRect(ctx, 150, y + 18, 780, 12, 6);
+      ctx.fill();
+      ctx.fillStyle = t.accent;
+      roundRect(ctx, 150, y + 18, Math.max(26, 780 * d[1] / 100), 12, 6);
+      ctx.fill();
+    });
+
+    // 副猫型 + 得分
+    const my = dy + 3 * 72 + 62;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#7C6B74";
+    ctx.font = "500 26px " + POSTER_FONT;
+    ctx.fillText("副猫型 · " + s.name + "　｜　主猫型得分 " + r.scores[r.primary] + " / " + (answeredCount() * 3), 540, my);
+
+    ctx.fillStyle = "rgba(124,107,116,.78)";
+    ctx.font = "400 22px " + POSTER_FONT;
+    ctx.fillText("原创自评 · 仅供自我觉察 · 非心理诊断", 540, my + 44);
+
+    // 底部链接
+    ctx.fillStyle = "#A44E60";
+    ctx.font = "600 32px " + POSTER_FONT;
+    ctx.fillText("duoduo223911.github.io", 540, 1376);
+    ctx.fillStyle = "rgba(74,44,64,.6)";
+    ctx.font = "400 22px " + POSTER_FONT;
+    ctx.fillText("打开链接，测出你的猫系恋人类型", 540, 1412);
+
+    return c;
+  });
+}
+
+/* =========================================================
    事件绑定
    ========================================================= */
 buildTypeCards();
@@ -1404,6 +1696,7 @@ $("#startBtn").addEventListener("click", function(){
   cur = 0;
   showView("quiz");
   renderQuiz();
+  track("quiz_start");
 });
 $("#resumeBtn").addEventListener("click", function(){
   const missing = answers.findIndex(function(a){ return a === null; });
